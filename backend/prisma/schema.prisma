@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceType {
+  BANK_STATEMENT
+  PROCESSOR
+  INVOICE
+  LEDGER
+}
+
+enum MatchStatus {
+  UNMATCHED
+  MATCHED_EXACT
+  MATCHED_FUZZY
+  EXCEPTION
+  RESOLVED
+}
+
+model ReconciliationRule {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  toleranceCents Int      @default(200)
+  dateWindowDays Int      @default(3)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+model TransactionRecord {
+  id          String      @id @default(uuid())
+  source      SourceType
+  externalRef String
+  amountCents Int
+  bookedDate  DateTime
+  description String
+  status      MatchStatus @default(UNMATCHED)
+  createdAt   DateTime    @default(now())
+
+  @@index([source, status])
+}
+
+model ReconciliationMatch {
+  id          String   @id @default(uuid())
+  leftTxId    String
+  rightTxId   String
+  matchType   String   // EXACT, FUZZY, MANUAL_APPROVAL
+  varianceCents Int    @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model ExceptionItem {
+  id          String   @id @default(uuid())
+  txId        String
+  reason      String
+  status      String   @default("OPEN") // OPEN, APPROVED
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+}

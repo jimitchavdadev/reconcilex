@@ -1,0 +1,7 @@
+.env
+*.log
+node_modules/
+backend/dist/
+frontend/.angular/
+frontend/dist/
+frontend/test-results/
