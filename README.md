@@ -237,3 +237,7 @@ reconcilex/
 1. Branch from `audit/remediation` or `dev`.
 2. Keep non-generated source files `<= 200` lines.
 3. Run `npm test`, `ng build`, and Playwright E2E before opening a pull request.
+
+## License
+
+Copyright 2026 Jimit Chavda. Licensed under the [Apache License, Version 2.0](LICENSE).
