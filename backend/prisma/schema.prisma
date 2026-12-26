@@ -7,6 +7,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  ANALYST
+  CONTROLLER
+  ADMIN
+}
+
 enum SourceType {
   BANK_STATEMENT
   PROCESSOR
@@ -22,42 +28,79 @@ enum MatchStatus {
   RESOLVED
 }
 
+enum MatchType {
+  EXACT
+  FUZZY
+  MANUAL_APPROVAL
+}
+
+enum ExceptionStatus {
+  OPEN
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  role         Role            @default(ANALYST)
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  approvals    ExceptionItem[]
+}
+
 model ReconciliationRule {
   id             String   @id @default(uuid())
   name           String   @unique
   toleranceCents Int      @default(200)
   dateWindowDays Int      @default(3)
+  minSimilarity  Float    @default(0.3)
   active         Boolean  @default(true)
   createdAt      DateTime @default(now())
 }
 
 model TransactionRecord {
-  id          String      @id @default(uuid())
-  source      SourceType
-  externalRef String
-  amountCents Int
-  bookedDate  DateTime
-  description String
-  status      MatchStatus @default(UNMATCHED)
-  createdAt   DateTime    @default(now())
+  id           String                @id @default(uuid())
+  source       SourceType
+  externalRef  String
+  amountCents  Int
+  currency     String                @default("USD")
+  bookedDate   DateTime
+  description  String
+  status       MatchStatus           @default(UNMATCHED)
+  createdAt    DateTime              @default(now())
+  leftMatches  ReconciliationMatch[] @relation("LeftTx")
+  rightMatches ReconciliationMatch[] @relation("RightTx")
+  exceptions   ExceptionItem[]
 
+  @@unique([source, externalRef])
   @@index([source, status])
+  @@index([status, bookedDate])
 }
 
 model ReconciliationMatch {
-  id          String   @id @default(uuid())
-  leftTxId    String
-  rightTxId   String
-  matchType   String   // EXACT, FUZZY, MANUAL_APPROVAL
-  varianceCents Int    @default(0)
-  createdAt   DateTime @default(now())
+  id              String            @id @default(uuid())
+  leftTxId        String            @unique
+  rightTxId       String            @unique
+  matchType       MatchType
+  varianceCents   Int               @default(0)
+  similarityScore Float             @default(1.0)
+  createdAt       DateTime          @default(now())
+  leftTx          TransactionRecord @relation("LeftTx", fields: [leftTxId], references: [id], onDelete: Cascade)
+  rightTx         TransactionRecord @relation("RightTx", fields: [rightTxId], references: [id], onDelete: Cascade)
 }
 
 model ExceptionItem {
-  id          String   @id @default(uuid())
-  txId        String
-  reason      String
-  status      String   @default("OPEN") // OPEN, APPROVED
-  approvedBy  String?
-  createdAt   DateTime @default(now())
+  id           String            @id @default(uuid())
+  txId         String            @unique
+  reason       String
+  status       ExceptionStatus   @default(OPEN)
+  approvedBy   String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  tx           TransactionRecord @relation(fields: [txId], references: [id], onDelete: Cascade)
+  approver     User?             @relation(fields: [approvedById], references: [id], onDelete: SetNull)
 }

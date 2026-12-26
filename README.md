@@ -1,37 +1,34 @@
 # ReconcileX — Automated Financial Reconciliation
 
-ReconcileX (`F06`) is an automated financial reconciliation platform that matches transactions across bank statements, payment processors, invoices, and ledgers using deterministic and fuzzy matching rules, BullMQ background queuing, and human-in-the-loop exception approval workflows.
+ReconcileX (`reconcilex`) is a full-stack financial reconciliation platform built with **NestJS**, **Prisma / PostgreSQL**, **BullMQ / Redis**, and **Angular 19**.
 
-## Technology Stack
-
-- **Frontend**: Angular 19, TypeScript, RxJS, Playwright
-- **Backend**: NestJS, TypeScript, Prisma ORM, BullMQ, Redis, Jest
-- **Database**: PostgreSQL 16
-- **Observability**: OpenTelemetry request tracing headers & structured JSON health endpoints
+## Key Capabilities
+- **Authentication & RBAC**: HS256 JWT authentication (`POST /api/auth/login`, `GET /api/auth/me`) with per-user salted `scrypt` password hashing, login rate limiting, and role enforcement (`ANALYST`, `CONTROLLER`, `ADMIN`).
+- **Transaction Ingestion**: Validated batch ingestion (`POST /api/reconcile/ingest`) with ISO-8601 date validation, batch bounds (1–500), currency support, and idempotent `(source, externalRef)` deduplication.
+- **Deterministic & Fuzzy Matching**: Cross-source matching across `BANK_STATEMENT`, `PROCESSOR`, `INVOICE`, and `LEDGER` with exact ref+amount+date-window matching, counterparty description Jaccard similarity scoring, and best-candidate selection inside `prisma.$transaction()`.
+- **Async Queueing (BullMQ)**: Redis-backed `reconcile` queue (`POST /api/reconcile/run-async`, `GET /api/reconcile/jobs/:id`) alongside synchronous `POST /api/reconcile/run`.
+- **Exception Approval Workflow**: Controller/Admin-only approval (`PATCH /api/reconcile/exceptions/:id/approve`) with JWT-derived `approvedBy` attribution and `409 Conflict` double-approval guard.
+- **Health Monitoring**: `GET /api/health` verifies live PostgreSQL and Redis connectivity (`200` when healthy, `503` when degraded).
 
 ## Quick Start
-
-1. Copy environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-2. Start PostgreSQL and Redis (host network override for sandboxed environments):
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.host.yml up -d
-   ```
-3. Setup and run the backend (`http://127.0.0.1:14206/api`):
+1. Copy `.env.example` to `.env` and set `JWT_SECRET` and `CORS_ORIGINS`.
+2. Start PostgreSQL and Redis (`docker compose up -d` or `docker-compose.host.yml`).
+3. Backend:
    ```bash
    cd backend
-   npm install
    npx prisma generate
    npx prisma db push
    npm run prisma:seed
    npm run build
-   node dist/src/main.js
+   npm start
    ```
-4. Setup and run the frontend (`http://127.0.0.1:13206`):
+4. Frontend:
    ```bash
    cd frontend
-   npm install
-   NG_CLI_ANALYTICS=false npx ng serve --port 13206 --host 127.0.0.1
+   npm run build
+   npm start
    ```
+5. Seeded demo accounts (development only):
+   - `analyst@reconcilex.local` / `AnalystPass123!` (`ANALYST`)
+   - `controller@reconcilex.local` / `ControllerPass123!` (`CONTROLLER`)
+   - `admin@reconcilex.local` / `AdminPass123!` (`ADMIN`)
