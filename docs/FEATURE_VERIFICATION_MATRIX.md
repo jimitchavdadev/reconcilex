@@ -1,0 +1,12 @@
+# Feature Verification Matrix — ReconcileX
+
+| Feature | UI (`frontend/src/app/`) | Backend (`backend/src/`) | Database (`schema.prisma`) | Automated Tests | Final Status |
+|---|---|---|---|---|---|
+| **Authentication & RBAC** | `login.component.ts`, `auth.service.ts` | `auth/auth.controller.ts`, `auth.service.ts`, `auth.guard.ts`, `jwt.util.ts`, `password.util.ts` | `User` model + `Role` enum | `reconcile.e2e-spec.ts` (401/403/201), `reconcilex.spec.ts` | **Verified** |
+| **Live Health Check** | N/A (API) | `health.controller.ts` (Postgres `SELECT 1` + Redis `PING`) | Queries Postgres | `reconcile.e2e-spec.ts` (`200` ok) | **Verified** |
+| **Transaction Ingestion** | `ingest-form.component.ts` (single + CSV/JSON bulk) | `reconcile.controller.ts`, `reconcile.dto.ts`, `reconcile.service.ts` | `TransactionRecord` (`@@unique([source, externalRef])`, `currency`) | `reconcile.e2e-spec.ts` (`400` + dedupe), `reconcilex.spec.ts` | **Verified** |
+| **Matching Engine** | `Run Reconciliation Engine` button + `Matched Pairs` table | `matching.engine.ts` (Jaccard similarity, best-candidate, date window, currency), `reconcile.service.ts` (`$transaction`) | `ReconciliationMatch`, `ReconciliationRule` | `matching.spec.ts` (3 unit suites), `reconcile.e2e-spec.ts`, `reconcilex.spec.ts` | **Verified** |
+| **BullMQ Async Queueing** | Sync `POST /run` in UI; async API endpoints | `reconcile.queue.ts` (`@Processor('reconcile')`, `enqueueRun`, `getJobStatus`) | Redis `26106` / `16506` | `reconcile.e2e-spec.ts` (`/run-async` + `/jobs/:id`) | **Verified** |
+| **Overview & Reporting** | `app.component.ts` (KPIs, Source Breakdown, Transactions, Matches, Exceptions, Rules) | `reconcile.service.ts` (`getOverview` with pagination + `groupBy`) | All 5 models | `reconcile.e2e-spec.ts`, `reconcilex.spec.ts` | **Verified** |
+| **Exception Approval** | `Approve` button (hidden for `ANALYST`, disabled in-flight, shows `approvedBy`) | `reconcile.controller.ts` (`CONTROLLER`/`ADMIN`), `reconcile.service.ts` (`$transaction` + `409` guard) | `ExceptionItem` (`txId @unique`, `approvedById` FK) | `reconcile.e2e-spec.ts` (`403`/`200`/`409`), `reconcilex.spec.ts` (`page.reload()`) | **Verified** |
+| **Rule Management** | Rules list with status badge in `app.component.ts` | `GET /rules`, `POST /rules`, `PATCH /rules/:id/activate` | `ReconciliationRule` (`minSimilarity`) | Verified via `getOverview` + `reconcilex.spec.ts` | **Verified** |
